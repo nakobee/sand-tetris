@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>砂のテトリス</title>
+<meta name="description" content="スマホで遊べる砂のテトリス。同じ色の砂で左と右をつなぐと消える。">
+<meta name="theme-color" content="#ffd6e8">
+<style>
+  :root { --hatch-widget-text:#4b3560; --hatch-widget-muted:#8a7398; --hatch-widget-surface:#ffffff;
+    --hatch-widget-surface-muted:#f6e8f3; --hatch-widget-border:#f3d9ea; }
+  body { margin:0; min-height:100vh; padding:16px 10px calc(24px + env(safe-area-inset-bottom));
+    background:linear-gradient(170deg,#ffe3f0,#f1e6ff 48%,#e3f7f3); }
+</style>
+</head>
+<body>
+<style>
+  .st { box-sizing: border-box; max-width: 430px; margin: 0 auto; padding: 14px 12px 16px;
+    font-family: system-ui, -apple-system, "Hiragino Maru Gothic ProN", sans-serif;
+    color: var(--hatch-widget-text, #4b3560);
+    background: linear-gradient(165deg, rgba(255,214,232,.55), rgba(225,214,255,.5) 55%, rgba(205,243,236,.55));
+    border: 1px solid var(--hatch-widget-border, #f3d9ea); border-radius: 24px; }
+  .st * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  .st-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+  .st-title { font-size: 20px; font-weight: 800; }
+  .st-title small { display: block; font-size: 11.5px; font-weight: 600; color: var(--hatch-widget-muted, #8a7398); margin-top: 1px; }
+  .st-side { display: flex; gap: 6px; align-items: stretch; flex: none; }
+  .st-score { min-width: 62px; text-align: center; padding: 5px 7px 6px; border-radius: 14px;
+    background: var(--hatch-widget-surface, #fff); border: 1px solid var(--hatch-widget-border, #f3d9ea); }
+  .st-score small { display: block; font-size: 10px; font-weight: 700; color: var(--hatch-widget-muted, #8a7398); }
+  .st-score b { font-size: 17px; line-height: 1.15; }
+  .st-next { width: 62px; text-align: center; padding: 5px 4px 2px; border-radius: 14px;
+    background: var(--hatch-widget-surface, #fff); border: 1px solid var(--hatch-widget-border, #f3d9ea); }
+  .st-next small { display: block; font-size: 10px; font-weight: 700; color: var(--hatch-widget-muted, #8a7398); }
+  .st-next canvas { width: 44px; height: 36px; }
+  .st-board { display: block; width: min(100%, 340px); margin: 0 auto; aspect-ratio: 2 / 3;
+    border-radius: 18px; border: 2px solid var(--hatch-widget-border, #f3d9ea);
+    background: #fffaf6; touch-action: none; }
+  .st-msg { min-height: 26px; text-align: center; font-size: 14.5px; font-weight: 700; padding: 7px 4px 2px; }
+  .st-controls { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; }
+  .st-btn { font: inherit; font-size: 19px; font-weight: 800; cursor: pointer; border: 0; border-radius: 16px;
+    padding: 13px 2px; color: var(--hatch-widget-text, #4b3560); touch-action: none; user-select: none; -webkit-user-select: none;
+    background: var(--hatch-widget-surface, #fff); border: 1.5px solid var(--hatch-widget-border, #efc9df);
+    box-shadow: 0 4px 0 rgba(217,100,154,.45); }
+  .st-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(217,100,154,.45); }
+  .st-btn.drop { font-size: 13.5px; color: #fff; background: linear-gradient(135deg, #ff7fb3, #a98bff); border: 0; }
+  .st-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
+  .st-how { font-size: 12px; line-height: 1.55; color: var(--hatch-widget-muted, #8a7398); }
+  .st-restart { flex: none; font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; border: 0;
+    border-radius: 999px; padding: 10px 16px; color: #fff;
+    background: linear-gradient(135deg, #ff7fb3, #a98bff); box-shadow: 0 4px 0 #d9649a; }
+  .st-restart:active { transform: translateY(3px); box-shadow: 0 1px 0 #d9649a; }
+</style>
+<div class="st" id="st">
+  <div class="st-head">
+    <div class="st-title">砂のテトリス<small>同じ色の砂で、左と右をつなごう</small></div>
+    <div class="st-side">
+      <div class="st-score"><small>スコア</small><b id="stScore">0</b></div>
+      <div class="st-next"><small>つぎ</small><canvas id="stNext" width="88" height="72"></canvas></div>
+    </div>
+  </div>
+  <canvas class="st-board" id="stBoard" width="432" height="648" aria-label="砂のテトリスの盤面"></canvas>
+  <div class="st-msg" id="stMsg">ブロックを落として、砂をためよう</div>
+  <div class="st-controls">
+    <button class="st-btn" type="button" data-act="left" aria-label="左へ">◀</button>
+    <button class="st-btn" type="button" data-act="rotate" aria-label="回す">↻</button>
+    <button class="st-btn" type="button" data-act="right" aria-label="右へ">▶</button>
+    <button class="st-btn" type="button" data-act="down" aria-label="速く落とす">▼</button>
+    <button class="st-btn drop" type="button" data-act="drop" aria-label="一気に落とす">落とす</button>
+  </div>
+  <div class="st-foot">
+    <div class="st-how">落ちたブロックは砂になるよ。<br>同じ色が左はしから右はしまでつながると消える。</div>
+    <button class="st-restart" id="stRestart" type="button">はじめから</button>
+  </div>
+</div>
+<script>
+(() => {
+  const W = 72, H = 108, B = 6, PX = 6; // grains, block size in grains, canvas px per grain
+  const COLORS = [
+    ['#ff7fb3', '#ffa8c9', '#f25c96'],
+    ['#2fc4a3', '#6fd6c4', '#1da889'],
+    ['#8f73ff', '#b3a1ff', '#7353e8'],
+    ['#ffb02e', '#ffc65c', '#f29400']
+  ];
+  const SHAPES = [
+    ['####'], ['##', '##'], ['.##', '##.'], ['##.', '.##'],
+    ['#..', '###'], ['..#', '###'], ['.#.', '###']
+  ];
+  const $ = (id) => document.getElementById(id);
+  const canvas = $('stBoard'), ctx = canvas.getContext('2d');
+  const nextCtx = $('stNext').getContext('2d');
+  let grid, piece, next, score, clears, over, lastFall, lastClear;
+
+  const parse = (rows) => {
+    const cells = [];
+    rows.forEach((row, r) => [...row].forEach((ch, c) => { if (ch === '#') cells.push([r, c]); }));
+    return { cells, h: rows.length, w: Math.max(...rows.map((r) => r.length)) };
+  };
+  const randomPiece = () => {
+    const s = parse(SHAPES[Math.floor(Math.random() * SHAPES.length)]);
+    return { ...s, color: 1 + Math.floor(Math.random() * COLORS.length),
+             x: Math.floor((W / B - s.w) / 2) * B, y: 0 };
+  };
+  const collides = (p, x, y) => p.cells.some(([r, c]) => {
+    const gx = x + c * B, gy = y + r * B;
+    if (gx < 0 || gx + B > W || gy + B > H) return true;
+    for (let yy = Math.max(0, gy); yy < gy + B; yy++)
+      for (let xx = gx; xx < gx + B; xx++)
+        if (grid[yy * W + xx]) return true;
+    return false;
+  });
+
+  function spawn() {
+    piece = next; next = randomPiece();
+    drawNext();
+    if (collides(piece, piece.x, piece.y)) {
+      over = true;
+      $('stMsg').textContent = '砂があふれちゃった…スコアは ' + score + ' 点！';
+    }
+  }
+  function lock() {
+    piece.cells.forEach(([r, c]) => {
+      for (let yy = 0; yy < B; yy++) for (let xx = 0; xx < B; xx++) {
+        const gx = piece.x + c * B + xx, gy = piece.y + r * B + yy;
+        if (gy >= 0 && gy < H) grid[gy * W + gx] = piece.color;
+      }
+    });
+    spawn();
+  }
+  function move(dx) { if (!over && piece && !collides(piece, piece.x + dx * B, piece.y)) piece.x += dx * B; }
+  function rotate() {
+    if (over || !piece) return;
+    const cells = piece.cells.map(([r, c]) => [c, piece.h - 1 - r]);
+    const turned = { ...piece, cells, w: piece.h, h: piece.w };
+    for (const kick of [0, -B, B, -2 * B, 2 * B]) {
+      if (!collides(turned, piece.x + kick, piece.y)) { piece = { ...turned, x: piece.x + kick }; return; }
+    }
+  }
+  function stepDown() {
+    if (over || !piece) return;
+    if (!collides(piece, piece.x, piece.y + 2)) piece.y += 2;
+    else lock();
+  }
+  function hardDrop() {
+    if (over || !piece) return;
+    while (!collides(piece, piece.x, piece.y + 2)) piece.y += 2;
+    score += 2; lock();
+  }
+
+  function sandStep() {
+    let moved = 0;
+    for (let y = H - 2; y >= 0; y--) {
+      const leftFirst = Math.random() < 0.5;
+      for (let i = 0; i < W; i++) {
+        const x = leftFirst ? i : W - 1 - i;
+        const v = grid[y * W + x];
+        if (!v) continue;
+        const below = (y + 1) * W + x;
+        if (!grid[below]) { grid[below] = v; grid[y * W + x] = 0; moved++; continue; }
+        const dirs = Math.random() < 0.5 ? [-1, 1] : [1, -1];
+        for (const d of dirs) {
+          const nx = x + d;
+          if (nx < 0 || nx >= W) continue;
+          if (!grid[(y + 1) * W + nx] && !grid[y * W + nx]) {
+            grid[(y + 1) * W + nx] = v; grid[y * W + x] = 0; moved++; break;
+          }
+        }
+      }
+    }
+    return moved;
+  }
+
+  function checkClears() {
+    let total = 0;
+    for (;;) {
+      const seen = new Uint8Array(W * H);
+      let clearedAny = false;
+      for (let y = 0; y < H && !clearedAny; y++) {
+        const start = y * W, color = grid[start];
+        if (!color || seen[start]) continue;
+        const stack = [start], comp = [];
+        seen[start] = 1;
+        let touchesRight = false;
+        while (stack.length) {
+          const i = stack.pop(), cx = i % W, cy = (i / W) | 0;
+          comp.push(i);
+          if (cx === W - 1) touchesRight = true;
+          for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]) {
+            const nx = cx + dx, ny = cy + dy;
+            if (nx < 0 || nx >= W || ny < 0 || ny >= H) continue;
+            const ni = ny * W + nx;
+            if (!seen[ni] && grid[ni] === color) { seen[ni] = 1; stack.push(ni); }
+          }
+        }
+        if (touchesRight) {
+          comp.forEach((i) => { grid[i] = 0; });
+          total += comp.length; clears++; clearedAny = true;
+        }
+      }
+      if (!clearedAny) break;
+    }
+    if (total) {
+      score += total;
+      $('stMsg').textContent = 'つながった！砂が ' + total + ' 粒消えたよ';
+      $('stScore').textContent = score;
+    }
+  }
+
+  function drawPiece(p, alpha) {
+    ctx.globalAlpha = alpha;
+    p.cells.forEach(([r, c]) => {
+      const x = (p.x + c * B) * PX, y = (p.y + r * B) * PX, s = B * PX;
+      ctx.fillStyle = COLORS[p.color - 1][0];
+      ctx.beginPath(); ctx.roundRect(x + 1, y + 1, s - 2, s - 2, 7); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.45)';
+      ctx.beginPath(); ctx.roundRect(x + 4, y + 4, s - 8, 8, 4); ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+  }
+  function draw() {
+    ctx.fillStyle = '#fffaf6'; ctx.fillRect(0, 0, W * PX, H * PX);
+    ctx.fillStyle = 'rgba(200,160,210,.13)';
+    for (let x = B; x < W; x += B) ctx.fillRect(x * PX - 1, 0, 2, H * PX);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const v = grid[y * W + x];
+      if (!v) continue;
+      ctx.fillStyle = COLORS[v - 1][(x * 7 + y * 13) % 3];
+      ctx.fillRect(x * PX, y * PX, PX, PX);
+    }
+    if (piece && !over) {
+      let gy = piece.y;
+      while (!collides(piece, piece.x, gy + 2)) gy += 2;
+      if (gy > piece.y) drawPiece({ ...piece, y: gy }, 0.22);
+      drawPiece(piece, 1);
+    }
+  }
+  function drawNext() {
+    nextCtx.clearRect(0, 0, 88, 72);
+    if (!next) return;
+    const s = 17, ox = (88 - next.w * s) / 2, oy = (72 - next.h * s) / 2;
+    next.cells.forEach(([r, c]) => {
+      nextCtx.fillStyle = COLORS[next.color - 1][0];
+      nextCtx.beginPath(); nextCtx.roundRect(ox + c * s + 1, oy + r * s + 1, s - 2, s - 2, 4); nextCtx.fill();
+    });
+  }
+
+  function frame(t) {
+    if (!over) {
+      const fallEvery = Math.max(28, 95 - clears * 6);
+      if (t - lastFall > fallEvery) { stepDown(); lastFall = t; }
+      sandStep(); sandStep();
+      if (t - lastClear > 140) { checkClears(); lastClear = t; }
+    }
+    draw();
+    requestAnimationFrame(frame);
+  }
+
+  const ACTIONS = { left: () => move(-1), right: () => move(1), rotate, down: stepDown, drop: hardDrop };
+  document.querySelectorAll('[data-act]').forEach((btn) => {
+    let timer = null, repeater = null;
+    const stop = () => { clearTimeout(timer); clearInterval(repeater); timer = repeater = null; };
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      const act = btn.dataset.act;
+      ACTIONS[act]();
+      if (act === 'left' || act === 'right' || act === 'down') {
+        timer = setTimeout(() => { repeater = setInterval(ACTIONS[act], 110); }, 260);
+      }
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => btn.addEventListener(ev, stop));
+  });
+
+  let touchStart = null;
+  canvas.addEventListener('pointerdown', (e) => { touchStart = { x: e.clientX, y: e.clientY }; });
+  canvas.addEventListener('pointerup', (e) => {
+    if (!touchStart) return;
+    const dx = e.clientX - touchStart.x, dy = e.clientY - touchStart.y;
+    touchStart = null;
+    if (dy > 55 && Math.abs(dy) > Math.abs(dx)) hardDrop();
+    else if (dx > 35) move(1);
+    else if (dx < -35) move(-1);
+    else rotate();
+  });
+  window.addEventListener('keydown', (e) => {
+    const map = { ArrowLeft: 'left', ArrowRight: 'right', ArrowDown: 'down', ArrowUp: 'rotate', ' ': 'drop' };
+    if (map[e.key]) { e.preventDefault(); ACTIONS[map[e.key]](); }
+  });
+
+  function start() {
+    grid = new Uint8Array(W * H);
+    score = 0; clears = 0; over = false;
+    next = randomPiece();
+    $('stScore').textContent = '0';
+    $('stMsg').textContent = 'ブロックを落として、砂をためよう';
+    spawn();
+  }
+  $('stRestart').addEventListener('click', start);
+  start();
+  lastFall = lastClear = performance.now();
+  requestAnimationFrame(frame);
+})();
+</script>
+
+</body>
+</html>
